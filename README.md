@@ -1,8 +1,124 @@
-# workflows
+<div align="center">
 
-Shared GitHub Actions workflows for my projects.
+<h1>workflows</h1>
 
-## Docker release
+**Build, release and keep up to date: once, for every project.**
+
+Shared GitHub Actions workflows, composite actions, Renovate settings, checks and templates for the projects of
+[firsttris](https://github.com/firsttris) and the [Speicherstadt](https://github.com/Speicherstadt). Each project
+keeps its own CI and calls these for everything that is the same everywhere.
+
+[![Lint](https://github.com/firsttris/workflows/actions/workflows/lint.yml/badge.svg)](https://github.com/firsttris/workflows/actions/workflows/lint.yml)
+[![Tag: v1](https://img.shields.io/badge/tag-v1-3a9a83?logo=github)](#versions)
+[![Renovate preset](https://img.shields.io/badge/Renovate-shared%20preset-1a1f6c?logo=renovatebot&logoColor=white)](#renovate-in-every-project)
+
+[Why?](#why-workflows) •
+[What's inside](#whats-inside) •
+[Quick start](#quick-start) •
+[FAQ](#faq) •
+[Reference](#reference) •
+[Development](#development)
+
+</div>
+
+## Why workflows?
+
+**The same release, the same checks and the same updates in every project, maintained in one place.**
+
+Building a multi-arch image, raising the version, creating the GitHub release, taking screenshots for the README,
+keeping dependencies current: every project needs the same steps, and copies drift apart. Here each step exists once,
+tested, and every project calls it with a pinned tag.
+
+**For whom?** Every project of firsttris and the Speicherstadt, whatever it is written in: Bun, Node, Go, Rust,
+ESPHome or Python. How the Speicherstadt projects work together (pull request rules, board, skills) lives in the
+[Werkbank](https://github.com/Speicherstadt/werkbank); code the apps share at runtime lives in
+[Bausteine](https://github.com/Speicherstadt/bausteine).
+
+- **One release scheme everywhere:** tag `vX.Y.Z`, image, GitHub release, done; release candidates and `edge` builds included
+- **Native ARM builds:** `arm64` on GitHub's ARM runner, far faster than emulation
+- **Updates without noise:** one Renovate pull request a month, merged by itself when CI is green; majors on request
+- **Pinned, not floating:** callers use `@v1`, a breaking change gets `v2`
+
+## What's inside
+
+| Part | What it does |
+|---|---|
+| 🐳 [Docker release](#docker-release) | Multi-arch image to Docker Hub (and GHCR), Docker Hub description from the README, GitHub release |
+| 🧪 [Tested on main](#tested-on-main) | Tells a release whether the commit already passed CI on `main` |
+| 🔨 [Docker build for the CI](#docker-build-for-the-ci) · [apt install](#apt-install) | Composite actions for the image check and cached Ubuntu packages |
+| 🔢 [Bump version](#bump-version) | Raises the version from a button in Actions and pushes the tag |
+| 🏷️ [GitHub release](#github-release) | GitHub release for projects without an image |
+| 🧩 [Browser extension stores](#browser-extension-stores) · [VS Code extension publish](#vs-code-extension-publish) | Publishes to the Chrome, Firefox and Edge stores and to the VS Code Marketplace and Open VSX |
+| 📸 [Screenshots](#screenshots) · [Playwright image and commit changes](#actions-playwright-image-and-commit-changes) | Screenshots for README and docs, committed back by the workflow |
+| ♻️ [Renovate](#renovate-in-every-project) | The shared preset `renovate/default.json5` every project extends |
+| 📏 [Checks](#checks) | File size, function length, import cycles, i18n, pages and PR rules as one CLI |
+| 📄 [Templates](#templates-claudemd-and-readme) · [Tech stack](#tech-stack) · [Licenses](#licenses) | `CLAUDE.md` and README templates, the preferred technologies, which license a project gets |
+
+Conventions every project follows: [Releases](#releases-in-every-project), [CI](#ci-in-every-project) and the
+[README footer](#readme-footer-in-every-project).
+
+## Quick start
+
+A project's release workflow calls its own CI first, then the shared workflow, pinned to `@v1`:
+
+```yaml
+jobs:
+  checks:
+    uses: ./.github/workflows/ci.yml
+  docker:
+    needs: checks
+    uses: firsttris/workflows/.github/workflows/docker-release.yml@v1
+    with:
+      image: tristanteu/namarr
+    secrets: inherit
+```
+
+Renovate takes the shared settings with one line in `.github/renovate.json5`:
+
+```json5
+{ extends: ["github>firsttris/workflows//renovate/default.json5"] }
+```
+
+All inputs, secrets and examples are in the [Reference](#reference) below.
+
+> [!IMPORTANT]
+> Pin `@v1`, never `@main`. `main` changes with every merge; `v1` only moves after a compatible change, see
+> [Versions](#versions).
+
+## FAQ
+
+<details>
+<summary><b>Why does this live under firsttris and not in the Speicherstadt?</b></summary>
+
+Because projects outside the Speicherstadt use it too (namarr, prefixr, the VS Code extensions and others). The
+Speicherstadt projects call it like any other project.
+</details>
+
+<details>
+<summary><b>What belongs here, and what in the Werkbank?</b></summary>
+
+Here: how things are built, released and kept up to date, the same for any project. In the
+[Werkbank](https://github.com/Speicherstadt/werkbank): how the Speicherstadt works together, such as pull request
+rules, the board, `/übernehmen` and the skills for agents.
+</details>
+
+<details>
+<summary><b>Why does Renovate merge by itself?</b></summary>
+
+Only minor and patch updates, only once CI is green, and only once a month. Majors wait in the Dependency Dashboard
+until someone ticks them; a project's own rules for what it builds on (an engine, Bun, Tauri) never merge by
+themselves. A project without CI turns automerge off. Details: [Renovate in every project](#renovate-in-every-project).
+</details>
+
+<details>
+<summary><b>What happens on a breaking change?</b></summary>
+
+It gets a new major tag (`v2`); projects move when they are ready. Compatible changes move `v1` with the
+*Move major tag* workflow.
+</details>
+
+## Reference
+### Docker release
 
 [`.github/workflows/docker-release.yml`](.github/workflows/docker-release.yml) builds a multi-arch
 image, pushes it to Docker Hub (and optionally GHCR), updates the Docker Hub description from the
@@ -27,7 +143,7 @@ published.
 the same input. Put such an `ARG` after the expensive steps: a value that changes on every commit
 only rebuilds the layers after it.
 
-### Usage
+#### Usage
 
 `.github/workflows/release.yml` in a project:
 
@@ -67,7 +183,7 @@ A new version is then the button from [Bump version](#bump-version), or on a che
 "postversion": "git push --follow-tags"
 ```
 
-### Inputs
+#### Inputs
 
 | Input | Default | |
 |---|---|---|
@@ -97,7 +213,7 @@ ever wrote, always did. The CI's image check shares the amd64 cache through
 Outputs: `version`, the published `x.y.z` or `x.y.z-rc.N` (empty for `edge`), and `prerelease`
 (`'true'` for a version with a `-`).
 
-### Examples
+#### Examples
 
 **Rust project** (haul): the version comes from `Cargo.toml`, the browser extension is attached
 to the release, `arm64` compiles on the native ARM runner.
@@ -124,7 +240,7 @@ jobs:
 
 **Without a version file** (the tag alone is the version): `version-file: ""`.
 
-## Tested on main
+### Tested on main
 
 [`.github/workflows/tested-on-main.yml`](.github/workflows/tested-on-main.yml) tells a release
 whether `main`'s CI already tested the code, so it doesn't run the whole CI again before building.
@@ -157,7 +273,7 @@ jobs:
     # ...
 ```
 
-## Docker build for the CI
+### Docker build for the CI
 
 [`actions/docker-build`](actions/docker-build/action.yml) builds the image in the CI's image check
 and loads it into the local Docker, with the same registry cache as the release's amd64 build:
@@ -177,7 +293,7 @@ and loads it into the local Docker, with the same registry cache as the release'
       - run: docker run --rm namarr:ci --version
 ```
 
-## apt install
+### apt install
 
 [`actions/apt-install`](actions/apt-install/action.yml) installs Ubuntu packages with the downloaded
 packages and the package lists in the Actions cache, and without the man-db trigger. The mirror the
@@ -192,7 +308,7 @@ cache of the image before is restored, and only the packages that changed are do
           # recommends: false   # --no-install-recommends
 ```
 
-## Releases in every project
+### Releases in every project
 
 The same scheme everywhere, whatever is published:
 
@@ -204,7 +320,7 @@ The same scheme everywhere, whatever is published:
 - The tag comes either from a checkout (`npm run release:minor`) or, without one, from the
   *Bump version* button in the Actions tab.
 
-## CI in every project
+### CI in every project
 
 The checks themselves differ per project (Bun, Node, Go, Rust, ESPHome, Python), so each project
 keeps its own `ci.yml`. A reusable workflow cannot set its caller's triggers or concurrency, so the
@@ -249,7 +365,7 @@ jobs:
 - Slow extras (Windows/macOS matrix, firmware compiles, E2E) can run only when the pull request is
   ready or only on `main`, not on every push.
 
-## README footer in every project
+### README footer in every project
 
 Every README ends the same way: first an invitation to star the project and to report bugs or ideas,
 then the small print with the license, the copyright, the other language version and the trademarks
@@ -295,7 +411,7 @@ Homematic und Homematic IP sind Marken der eQ-3 AG. Dieses Projekt steht in kein
 - With issue templates the links open them directly (`issues/new?template=bug_report.md`).
 - The empty lines inside the `<div>` matter: without them GitHub does not render the Markdown links.
 
-## Renovate in every project
+### Renovate in every project
 
 Every project's `.github/renovate.json5` (the Renovate GitHub App) starts from the shared settings in
 [`renovate/default.json5`](renovate/default.json5):
@@ -334,14 +450,14 @@ Everything open across the projects: the pull requests with the label `dependenc
 (`is:pr is:open label:dependencies user:firsttris`). A change here applies to every project with
 Renovate's next run; no tag needs to move.
 
-## Tech stack
+### Tech stack
 
 [`tech-stack.md`](tech-stack.md) lists the technologies the projects use and which one is
 preferred: React with TanStack, shadcn/ui-style components with Tailwind, Paraglide for
 translations, Biome, TypeScript on both ends unless performance calls for Rust or Go, and so on.
 A new project or a new part starts from it; the CLAUDE.md template points there.
 
-## Templates: CLAUDE.md and README
+### Templates: CLAUDE.md and README
 
 Two templates for every project, in `templates/`. Each project keeps one filled-in file; nothing
 is loaded from here at run time.
@@ -359,7 +475,7 @@ is loaded from here at run time.
   Claude: *"Look at the README template in firsttris/workflows and write the README for this
   repository."*
 
-## Licenses
+### Licenses
 
 Which license a project gets:
 
@@ -378,7 +494,7 @@ license (teufel-it.de). The license lives in `LICENSE`, `NOTICE`,
 the README footer, the license field of `package.json`/`Cargo.toml` and the docs site's copyright
 line; the apps themselves stay untouched.
 
-## Bump version
+### Bump version
 
 [`.github/workflows/bump-version.yml`](.github/workflows/bump-version.yml) raises the version
 (patch, minor or major) in the version file, commits it as `Release vX.Y.Z`, tags it and pushes
@@ -465,7 +581,7 @@ A push with the deploy key starts `on: push` workflows like one from a checkout:
 workflow then starts on the tag by itself (it needs `on: push: tags`), and the release commit runs
 the CI on the branch.
 
-## GitHub release
+### GitHub release
 
 [`.github/workflows/github-release.yml`](.github/workflows/github-release.yml) creates the GitHub
 release for the tag it runs on, for projects that publish no Docker image (the Docker release does
@@ -497,7 +613,7 @@ jobs:
 
 Output: `version`, the released `x.y.z`.
 
-## Browser extension stores
+### Browser extension stores
 
 [`.github/workflows/browser-extension-stores.yml`](.github/workflows/browser-extension-stores.yml)
 publishes a browser extension from an artifact of the same run: uploaded to the Chrome Web Store
@@ -547,7 +663,7 @@ store only); the GitHub release then only gets its files replaced.
 Secrets: `CHROME_EXTENSION_ID`, `CHROME_CLIENT_ID`, `CHROME_CLIENT_SECRET`, `CHROME_REFRESH_TOKEN`,
 `AMO_JWT_ISSUER`, `AMO_JWT_SECRET`, `EDGE_PRODUCT_ID`, `EDGE_API_KEY`, `EDGE_CLIENT_ID`.
 
-## VS Code extension publish
+### VS Code extension publish
 
 [`.github/workflows/vscode-extension-publish.yml`](.github/workflows/vscode-extension-publish.yml)
 publishes the `.vsix` from an artifact of the same run (default `vsix`, from `vsce package`) to the
@@ -575,7 +691,7 @@ jobs:
 
 Inputs `marketplace` and `open-vsx` (both `true`). Secrets: `VSCE_PAT`, `OVSX_PAT`.
 
-## Actions: Playwright image and commit changes
+### Actions: Playwright image and commit changes
 
 Two building blocks for jobs a reusable workflow can't cover, because they need their own tools
 (Go, Deno, Rust, a cache, packages): the job stays in the project, these two steps come from here.
@@ -619,7 +735,7 @@ jobs:
           paths: docs/screenshots
 ```
 
-## Screenshots
+### Screenshots
 
 [`.github/workflows/screenshots.yml`](.github/workflows/screenshots.yml) takes a project's
 screenshots (README, documentation, social preview) and commits the ones that changed to the branch
@@ -670,7 +786,7 @@ The command starts whatever the pictures need (a dev server, a production build 
 mock) and stops it again. Like *Bump version*, the branch must accept pushes from GitHub Actions,
 or the push needs the deploy key; that commit then runs the branch's CI.
 
-## Checks
+### Checks
 
 The rules every project writes into its CLAUDE.md (a file past ~400 lines and a function past ~80
 get split, every page in the accessibility test, every text translated), checked by one package
@@ -690,7 +806,7 @@ What was too long before the check stays allowed and listed in `.checks/` (`larg
 count of texts in the code may only go down. `--init` writes today's state into the list when a
 project takes up a check, `--clean` drops what is fixed since; the check says when to run it.
 
-### Usage
+#### Usage
 
 ```sh
 bun add -d github:firsttris/workflows#v1
@@ -755,8 +871,38 @@ too-many-lines-threshold = 80
 A change to `checks/` needs *Move major tag* like the workflows; the projects take it with
 `bun update @firsttris/checks` or with Renovate's lock file maintenance.
 
-## Versions
+### Versions
 
 Callers pin `@v1`. After a compatible change, run *Move major tag* (Actions → Run workflow on
 `main`), which points `v1` at the current `main`. A breaking change (renamed inputs, other defaults)
 gets a new major tag, `v2`, instead.
+
+## Development
+
+[![TypeScript](https://img.shields.io/badge/TypeScript-3178c6?logo=typescript&logoColor=white)](https://www.typescriptlang.org)
+[![Bun](https://img.shields.io/badge/Bun-000000?logo=bun&logoColor=white)](https://bun.sh)
+[![GitHub Actions](https://img.shields.io/badge/GitHub%20Actions-2088ff?logo=githubactions&logoColor=white)](https://docs.github.com/actions)
+
+```bash
+bun install
+bun run lint
+bun run test
+```
+
+The checks live in `checks/` with their tests next to them; the workflows in `.github/workflows/`, the composite
+actions in `actions/`.
+
+## Contributing
+
+Issues and pull requests welcome. A change here reaches every project once `v1` moves, so keep it compatible or
+give it a new major tag.
+
+---
+
+<div align="center">
+
+Used by the apps of the **[Speicherstadt](https://speicherstadt.org)** and the projects of **[firsttris](https://github.com/firsttris)**
+
+<sub>© Tristan Teufel</sub>
+
+</div>
