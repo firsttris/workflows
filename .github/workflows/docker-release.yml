@@ -83,6 +83,11 @@ on:
       DOCKER_PAT:
         description: Docker Hub access token for dockerhub-user
         required: true
+      BUILD_SECRETS:
+        description: >-
+          Build secrets, one id=value per line, for RUN --mount=type=secret,id=<id> in the Dockerfile. Unlike
+          build-args they stay out of the image's history and metadata; empty passes none
+        required: false
     outputs:
       version:
         description: The published version (x.y.z or x.y.z-rc.N), empty for edge
@@ -231,6 +236,7 @@ jobs:
           platforms: ${{ matrix.platform }}
           labels: ${{ steps.meta.outputs.labels }}
           build-args: ${{ inputs.build-args }}
+          secrets: ${{ secrets.BUILD_SECRETS }}
           outputs: type=image,"name=${{ needs.prepare.outputs.names }}",push-by-digest=true,name-canonical=true,push=true
           cache-from: ${{ steps.cache.outputs.from }}
           cache-to: ${{ steps.cache.outputs.to }}
