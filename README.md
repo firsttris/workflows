@@ -143,6 +143,13 @@ published.
 the same input. Put such an `ARG` after the expensive steps: a value that changes on every commit
 only rebuilds the layers after it.
 
+The secret `BUILD_SECRETS` passes build secrets, one `id=value` per line, for a
+`RUN --mount=type=secret,id=<id>` in the Dockerfile
+(`BUILD_SECRETS: product_id=${{ secrets.PRODUCT_ID }}`). Unlike a build argument, such a value does
+not show in `docker history` or `docker inspect`; what the `RUN` writes into the image is still
+readable there. Without the secret the mount is missing, so the `RUN` has to cope with that (builds
+of forks, the CI's image check).
+
 #### Usage
 
 `.github/workflows/release.yml` in a project:
