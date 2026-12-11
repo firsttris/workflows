@@ -3,7 +3,11 @@ import { existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from 
 import { dirname, join } from "node:path";
 import { type Language, MESSAGES } from "./messages.ts";
 
-/** For cli.ts in its import of config.ts: one more import line would shift the lines a crash prints from v1 */
+/**
+ * For cli.ts in its import of config.ts: one more import line would shift the lines a crash prints from v1. let.ts
+ * imports config.ts in turn; it reads it only when called, after both are loaded.
+ */
+export { runLet } from "./let.ts";
 export { MESSAGES };
 
 /*
@@ -46,16 +50,25 @@ export type CyclesConfig = {
   aliases: Record<string, string>;
   allowlist: string;
 };
+export type LetConfig = {
+  include: string[];
+  exclude: string[];
+  allowlist: string;
+  files: FileSource;
+  /** Abort when the allowlist is missing instead of reading it as empty */
+  requireList: boolean;
+};
 export type PrConfig = { code: string[]; docs: string[]; tests: string[]; grownLines: number };
 
 export type Config = {
-  /** The language of the messages of file-size and pages (`en`, `de`) */
+  /** The language of the messages of file-size, pages and let (`en`, `de`) */
   language: Language;
   fileSize?: FileSizeConfig;
   functions?: FunctionsConfig;
   pages?: PagesConfig;
   i18n?: I18nConfig;
   cycles?: CyclesConfig;
+  let?: LetConfig;
   pr: PrConfig;
 };
 
@@ -79,6 +92,7 @@ type Raw = {
   pages?: Partial<PagesConfig>;
   i18n?: Partial<I18nConfig>;
   cycles?: Partial<CyclesConfig>;
+  let?: Partial<LetConfig>;
   pr?: Partial<PrConfig>;
 };
 
@@ -138,9 +152,18 @@ export function resolveConfig(raw: Raw): Config {
         modules: raw.cycles.modules,
       }
     : undefined;
+  // Only JavaScript and TypeScript files of the globs are read (isScript)
+  const letConfig = raw.let && {
+    include: fileSize?.include ?? ["**/*.{ts,tsx,js,jsx,mjs,cjs}"],
+    exclude: ["**/*.{test,spec}.*", "**/e2e/**", "**/node_modules/**"],
+    allowlist: ".checks/let.txt",
+    files: "git" as const,
+    requireList: false,
+    ...raw.let,
+  };
   const language = raw.language ?? "en";
   if (!(language in MESSAGES)) throw new Error(`checks.json: unknown language "${language}"`);
-  return { language: language as Language, fileSize, functions, pages, i18n, cycles, pr };
+  return { language: language as Language, fileSize, functions, pages, i18n, cycles, let: letConfig, pr };
 }
 
 export function loadConfig(root = "."): Config {

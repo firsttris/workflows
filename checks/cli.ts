@@ -1,6 +1,6 @@
 #!/usr/bin/env bun
 import { parseArgs } from "node:util";
-import { loadConfig, MESSAGES } from "./config.ts";
+import { loadConfig, MESSAGES, runLet } from "./config.ts";
 import { runCycles } from "./cycles.ts";
 import { runFileSize } from "./file-size.ts";
 import { runI18n } from "./i18n.ts";
@@ -12,14 +12,14 @@ import { runPr } from "./pr.ts";
  * checks file-size [--init|--clean]
  * checks pages [--init]
  * checks i18n [--init|--clean]
- * checks cycles [--init|--clean]
+ * checks cycles|let [--init|--clean]
  * checks pr [--base origin/main]  hints on the branch, never fails
  *
  * --init writes what fails today into the allowlist (only when a project takes up the check),
  * --clean drops what is fixed since.
  */
 
-const USAGE = "usage: checks [all|file-size|pages|i18n|cycles|pr] [--init] [--clean] [--base <ref>]";
+const USAGE = "usage: checks [all|file-size|pages|i18n|cycles|let|pr] [--init] [--clean] [--base <ref>]";
 
 const { values, positionals } = parseArgs({
   allowPositionals: true,
@@ -55,6 +55,7 @@ switch (command) {
     if (config.pages) failed = runPages(config.pages, "check", messages) || failed;
     if (config.i18n) failed = runI18n(config.i18n, "check") || failed;
     if (config.cycles) failed = runCycles(config.cycles, "check") || failed;
+    if (config.let) failed = runLet(config.let, "check", messages) || failed;
     break;
   case "file-size":
     if (!config.fileSize) missing("fileSize");
@@ -71,6 +72,10 @@ switch (command) {
   case "cycles":
     if (!config.cycles) missing("cycles");
     else failed = runCycles(config.cycles, mode);
+    break;
+  case "let":
+    if (!config.let) missing("let");
+    else failed = runLet(config.let, mode, messages);
     break;
   case "pr":
     runPr(config, values.base);
