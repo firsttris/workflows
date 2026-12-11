@@ -2,7 +2,7 @@ import { describe, expect, it, spyOn } from "bun:test";
 import { mkdirSync, mkdtempSync, readFileSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
-import { resolveConfig, selects } from "./config.ts";
+import { DEFAULT_EXCLUDE, resolveConfig, selects } from "./config.ts";
 import {
   allowlistLines,
   excessLets,
@@ -158,7 +158,7 @@ describe("resolveConfig for let", () => {
     expect(resolveConfig({}).let).toBeUndefined();
     expect(resolveConfig({ fileSize: { include: ["src/**/*.ts"] }, let: {} }).let).toEqual({
       include: ["src/**/*.ts"],
-      exclude: ["**/*.{test,spec}.*", "**/e2e/**", "**/node_modules/**"],
+      exclude: DEFAULT_EXCLUDE,
       allowlist: ".checks/let.txt",
       files: "git",
       requireList: false,

@@ -154,8 +154,8 @@ export function resolveConfig(raw: Raw): Config {
     : undefined;
   // Only JavaScript and TypeScript files of the globs are read (isScript)
   const letConfig = raw.let && {
-    include: fileSize?.include ?? ["**/*.{ts,tsx,js,jsx,mjs,cjs}"],
-    exclude: ["**/*.{test,spec}.*", "**/e2e/**", "**/node_modules/**"],
+    include: fileSize?.include ?? ["**/*.{ts,tsx,mts,cts,js,jsx,mjs,cjs}"],
+    exclude: DEFAULT_EXCLUDE,
     allowlist: ".checks/let.txt",
     files: "git" as const,
     requireList: false,

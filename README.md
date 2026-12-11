@@ -828,7 +828,7 @@ bun add -d github:firsttris/workflows#v1
   "fileSize": { "include": ["src/**/*.{ts,tsx}", "server/**/*.ts", "crates/*/src/**/*.rs"] },
   "pages": { "routeTree": "src/routeTree.gen.ts", "specs": ["e2e/accessibility.spec.ts"] },
   "i18n": { "project": "project.inlang", "include": ["src/**/*.{ts,tsx}"] },
-  "let": { "include": ["src/**/*.{ts,tsx}"], "exclude": ["**/*.{test,spec}.*", "**/e2e/**", "src/test-helpers/**"] }
+  "let": {}
 }
 ```
 
@@ -849,9 +849,9 @@ bun add -d github:firsttris/workflows#v1
 - `cycles`: `modules` (required), `aliases` such as `{ "@/": "src/" }` for the paths of tsconfig, `include`
   (the TypeScript globs of `fileSize`), `exclude`, `allowlist`. Every import counts, type imports too;
   imports into files outside every module (a shared `lib/`) are not followed.
-- `let`: `include` (the globs of `fileSize`), `exclude` (`**/*.{test,spec}.*`, `**/e2e/**`, `node_modules`; a
-  project's own test helpers go here too), `allowlist`, `files` and `requireList` as for `fileSize`. Only
-  JavaScript and TypeScript files are read.
+- `let`: `include` (the globs of `fileSize`, else every file), `exclude`, `allowlist`, `files` and `requireList` as
+  for `fileSize`; only JavaScript and TypeScript files are read. An own `exclude` replaces the default, so it
+  repeats the patterns it keeps and adds the project's test helpers.
 - `pr`: `docs` (`docs/**`), `tests`, `code` (the globs of `fileSize`), `grownLines` (20).
 
 In `package.json` and the CI:
