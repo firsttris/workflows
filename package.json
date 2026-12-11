@@ -1,7 +1,7 @@
 {
   "name": "@firsttris/checks",
   "version": "1.0.0",
-  "description": "Rule checks shared by the projects: file size, function length, page coverage, translations",
+  "description": "Rule checks shared by the projects: file size, function length, page coverage, translations, no let",
   "type": "module",
   "private": true,
   "bin": {

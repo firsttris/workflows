@@ -805,12 +805,14 @@ instead of a copy per project: `@firsttris/checks` in [`checks/`](checks), run w
 | `checks pages` | every page of the TanStack Router route tree is opened by the given spec files | yes |
 | `checks i18n` | Paraglide: every locale has the base locale's messages with the same placeholders, every message is used, no text a person reads in the code (JSX text, labels, German strings; `// i18n-ignore` for one that only looks like text) | yes |
 | `checks cycles` | no ring of imports between modules, the folders `modules` names (`server/*`, `src/features/*`); rings inside a module do not count | yes |
+| `checks let` | no `let` outside tests, found with oxc-parser: first extract a function that returns the value, else `const` with expressions, map/filter/reduce or Array.from; a file that cannot be parsed aborts | yes |
 | `checks pr` | the branch against its base: a function new or grown past 80 lines, an allowlisted file grown by 20 lines or more, code without docs, a fix without a test | no, hints only |
 | `checks` | all of the above but `pr` that `checks.json` configures | |
 
 What was too long before the check stays allowed and listed in `.checks/` (`large-files.txt`,
-`pages.txt`, `texts.txt`, `cycles.txt`): old files may grow but are split in a pull request of their own, a file's
-count of texts in the code may only go down. `--init` writes today's state into the list when a
+`pages.txt`, `texts.txt`, `cycles.txt`, `let.txt`): old files may grow but are split in a pull request of their own, a file's
+count of texts in the code may only go down. `let.txt` holds `<count> <file> <declaration>` (`2 src/a.ts let i`): a
+`let` may move within its file, the count may only go down. `--init` writes today's state into the list when a
 project takes up a check, `--clean` drops what is fixed since; the check says when to run it.
 
 #### Usage
@@ -825,7 +827,8 @@ bun add -d github:firsttris/workflows#v1
 {
   "fileSize": { "include": ["src/**/*.{ts,tsx}", "server/**/*.ts", "crates/*/src/**/*.rs"] },
   "pages": { "routeTree": "src/routeTree.gen.ts", "specs": ["e2e/accessibility.spec.ts"] },
-  "i18n": { "project": "project.inlang", "include": ["src/**/*.{ts,tsx}"] }
+  "i18n": { "project": "project.inlang", "include": ["src/**/*.{ts,tsx}"] },
+  "let": {}
 }
 ```
 
@@ -839,13 +842,16 @@ bun add -d github:firsttris/workflows#v1
 - `pages`: `ignore` (regular expressions, default `^/api/`), `exceptions`, `requireList` (as for
   `fileSize`). A page left out on purpose
   goes into `.checks/pages.txt` as `<spec> <page> <reason>`.
-- `language`: `en` (the default) or `de`, the messages of `file-size` and `pages`. `de` behaves as
+- `language`: `en` (the default) or `de`, the messages of `file-size`, `pages` and `let`. `de` behaves as
   Haben's own checks did before the package, also in their corner cases: a line of `pages.txt` for a
   spec that `specs` does not name fails the check, route keys count only in single quotes.
 - `i18n`: `exclude`, `allowlist`, `dynamicPrefixes` for keys built at run time (`server_${code}`).
 - `cycles`: `modules` (required), `aliases` such as `{ "@/": "src/" }` for the paths of tsconfig, `include`
   (the TypeScript globs of `fileSize`), `exclude`, `allowlist`. Every import counts, type imports too;
   imports into files outside every module (a shared `lib/`) are not followed.
+- `let`: `include` (the globs of `fileSize`, else every file), `exclude`, `allowlist`, `files` and `requireList` as
+  for `fileSize`; only JavaScript and TypeScript files are read. An own `exclude` replaces the default, so it
+  repeats the patterns it keeps and adds the project's test helpers.
 - `pr`: `docs` (`docs/**`), `tests`, `code` (the globs of `fileSize`), `grownLines` (20).
 
 In `package.json` and the CI:

@@ -1,7 +1,7 @@
 import { basename } from "node:path";
 
 /*
- * The texts file-size and pages print, per language (`"language"` in checks.json, default `en`). A project that
+ * The texts file-size, pages and let print, per language (`"language"` in checks.json, default `en`). A project that
  * worded its own check before takes up the package without a change in what its lint prints. `undefined` prints
  * nothing. Also the few corner cases where v1 of the package (`en`) and Haben's former scripts (`de`) behaved
  * differently, so that both keep their output byte for byte.
@@ -39,6 +39,17 @@ export type Messages = {
     summary: (reports: number) => string;
     written: (exceptions: string, lines: number) => string | undefined;
   };
+  let: {
+    note: string;
+    /** After `file:line`, on stderr: a declaration more often in its file than the allowlist grants */
+    newLet: (declaration: string, count: number, allowed: number) => string;
+    /** After the file: an allowlist entry that occurs less often now */
+    removable: (declaration: string, count: number, allowed: number, allowlist: string) => string;
+    summary: (errors: number, allowlist: string) => string;
+    written: (allowlist: string, lines: number) => string | undefined;
+    /** The error that aborts the check on a file oxc cannot parse */
+    unreadable: (file: string, error: string) => string;
+  };
 };
 
 /** The name of a spec file without folder and extensions: `e2e/pages.spec.ts` gives `pages` */
@@ -67,6 +78,16 @@ const en: Messages = {
     summary: (reports) => `\npages: ${reports} report(s)`,
     written: (exceptions, lines) => `${exceptions}: ${lines} exception(s)`,
   },
+  let: {
+    note: "note: ",
+    newLet: (declaration, count, allowed) =>
+      `\`${declaration}\`: no \`let\` (${count} in the file, ${allowed} allowed). Instead, first extract a function that returns the value, else \`const\` with expressions, map/filter/reduce or Array.from.`,
+    removable: (declaration, count, allowed) =>
+      `\`${declaration}\` ${count} time(s) instead of ${allowed}: \`checks let --clean\` lowers the allowlist.`,
+    summary: (errors, allowlist) => `\nlet: ${errors} new \`let\` declaration(s), not in ${allowlist}`,
+    written: (allowlist, lines) => `${allowlist}: ${lines} declaration(s)`,
+    unreadable: (file, error) => `${file}: cannot be parsed (${error}), checks let does not read it`,
+  },
 };
 
 /** The wording of Haben's checks from before the package (scripts/dateigroesse, scripts/seitenabdeckung) */
@@ -93,6 +114,18 @@ const de: Messages = {
       `${exceptions}: ${spec} ist keine Spec-Datei aus checks.json (pages.specs)`,
     summary: (reports) => `\nSeitenabdeckung: ${reports} ${plural(reports, "Meldung", "Meldungen")}`,
     written: () => undefined,
+  },
+  /** The wording of Haben's scripts/kein-let */
+  let: {
+    note: "Hinweis: ",
+    newLet: (declaration, count, allowed) =>
+      `\`${declaration}\`: kein \`let\` (${count}× in der Datei, erlaubt ${allowed}). Stattdessen zuerst eine Funktion extrahieren, die den Wert zurückgibt, sonst \`const\` mit Ausdrücken, map/filter/reduce oder Array.from.`,
+    removable: (declaration, count, allowed, allowlist) =>
+      `\`${declaration}\` noch ${count}× statt ${allowed}×: kann mit \`bun checks let --clean\` aus ${allowlist}.`,
+    summary: (errors, allowlist) =>
+      `\nKein let: ${errors} neue \`let\`-${plural(errors, "Deklaration", "Deklarationen")}, nicht in ${allowlist}`,
+    written: () => undefined,
+    unreadable: (file, error) => `${file}: nicht lesbar (${error}), checks let prüft sie nicht`,
   },
 };
 
