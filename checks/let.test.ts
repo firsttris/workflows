@@ -2,7 +2,7 @@ import { describe, expect, it, spyOn } from "bun:test";
 import { mkdirSync, mkdtempSync, readFileSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
-import { resolveConfig } from "./config.ts";
+import { resolveConfig, selects } from "./config.ts";
 import {
   allowlistLines,
   excessLets,
@@ -164,6 +164,22 @@ describe("resolveConfig for let", () => {
       requireList: false,
     });
     expect(resolveConfig({ let: { include: ["lib/**/*.js"] } }).let?.include).toEqual(["lib/**/*.js"]);
+  });
+
+  it("leaves out test folders and generated code by default, as the other checks do", () => {
+    const config = resolveConfig({ let: {} }).let ?? (undefined as never);
+    const read = (path: string) => selects(path, config.include, config.exclude);
+    expect(
+      ["src/test/setup.ts", "tests/helper.ts", "src/routeTree.gen.ts", "src/env.d.ts"].filter(read),
+    ).toEqual([]);
+    expect(read("src/a.ts")).toBe(true);
+  });
+
+  it("reads .mts and .cts by default, which isScript takes as scripts", () => {
+    const config = resolveConfig({ let: {} }).let ?? (undefined as never);
+    expect(
+      ["src/a.mts", "src/b.cts"].filter((path) => selects(path, config.include, config.exclude)),
+    ).toEqual(["src/a.mts", "src/b.cts"]);
   });
 });
 
