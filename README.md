@@ -118,6 +118,31 @@ It gets a new major tag (`v2`); projects move when they are ready. Compatible ch
 </details>
 
 ## Reference
+### Secrets in the environment release
+
+The secrets that publish or push past a ruleset (`DOCKER_PAT`, `BUMP_DEPLOY_KEY`) belong in the
+environment `release`, not among the repository's secrets. Anyone who may push a branch can run a
+workflow of their own on it, and that workflow reads every repository secret; an environment hands
+its secrets only to the branches and tags it allows. The jobs of [Docker release](#docker-release),
+[Bump version](#bump-version) and [Screenshots](#screenshots) that need a secret run in `release`
+(input `environment`), so they also run only on those branches and tags. The caller still passes
+the secret by name, `DOCKER_PAT: ${{ secrets.DOCKER_PAT }}`, even though it exists only in the
+environment; a secret it does not pass is empty, without an error
+([GitHub docs](https://docs.github.com/en/actions/how-tos/reuse-automations/reuse-workflows#using-inputs-and-secrets-in-a-reusable-workflow)).
+
+1. *Settings → Environments → New environment* `release`.
+2. *Deployment branches and tags*: *Selected branches and tags*, the branch `main` and the tag `v*`.
+   Any further branch only while it is needed (e.g. `release/0.17` for a fix): whoever may push can
+   create a branch matching a pattern like `release/*`, and its workflow gets the secrets.
+   Optionally *Required reviewers*: then every job of these workflows waits for a click.
+3. The secrets there; then delete them under *Settings → Secrets and variables → Actions*.
+4. A ruleset for the tags `v*` that lets only the maintainers and the deploy key of
+   [Bump version](#bump-version) create, move or delete them. Otherwise a tag pushed from any branch
+   passes the environment's rule.
+
+Without such an environment the first run creates an empty one, and the jobs take the secrets the
+caller passes, as before.
+
 ### Docker release
 
 [`.github/workflows/docker-release.yml`](.github/workflows/docker-release.yml) builds a multi-arch
@@ -208,8 +233,10 @@ A new version is then the button from [Bump version](#bump-version), or on a che
 | `github-release` | `true` | create the GitHub release on a version tag; `false` for a second image, so only one call creates it |
 | `release-artifact` | `""` | name of an artifact uploaded earlier in the same run; its files are attached to the release |
 | `dockerhub-user` | `tristanteu` | |
+| `environment` | `release` | environment the jobs that log in to Docker Hub run in ([Secrets in the environment release](#secrets-in-the-environment-release)) |
 
-Secret: `DOCKER_PAT`, a Docker Hub access token (`secrets: inherit` passes it on).
+Secret: `DOCKER_PAT`, a Docker Hub access token, best in the environment `release`. Pass it by name
+(`DOCKER_PAT: ${{ secrets.DOCKER_PAT }}`) or with `secrets: inherit`.
 
 **Build cache.** Each platform keeps its cache in the registry,
 `ghcr.io/<owner>/<repo>-buildcache:linux-amd64` and `:linux-arm64`, not in the Actions cache. An
@@ -543,10 +570,12 @@ jobs:
 | `extra-files` | `""` | further files with the same version, one per line, e.g. `src-tauri/tauri.conf.json` |
 | `tag-prefix` | `v` | |
 | `release-workflow` | `release.yml` | started on the new tag; `""` starts nothing |
+| `environment` | `release` | environment the job runs in ([Secrets in the environment release](#secrets-in-the-environment-release)) |
 
 | Secret | |
 |---|---|
 | `deploy-key` | private key of a deploy key with write access, for a branch behind a ruleset (see below); then the tag starts the release workflow by itself |
+| `BUMP_DEPLOY_KEY` | the same, under the name it has as a secret of the environment `release`: `BUMP_DEPLOY_KEY: ${{ secrets.BUMP_DEPLOY_KEY }}` |
 
 A `package-lock.json` next to a `package.json` and a `Cargo.lock` next to a `Cargo.toml` (the
 workspace's own crates) are updated along with it. In a Bun workspace the `bun.lock` in the
@@ -575,13 +604,14 @@ ruleset's bypass list. A deploy key can:
 
 1. `ssh-keygen -t ed25519 -N "" -C bump -f bump` on any machine.
 2. *Settings → Deploy keys → Add deploy key*: the content of `bump.pub`, *Allow write access*.
-3. *Settings → Secrets and variables → Actions*: a secret `BUMP_DEPLOY_KEY` with the content of `bump`.
+3. *Settings → Environments → release*: a secret `BUMP_DEPLOY_KEY` with the content of `bump`
+   ([Secrets in the environment release](#secrets-in-the-environment-release)).
 4. The ruleset's *Bypass list*: *Deploy keys*, *Always*. Then delete both files.
 5. In `bump.yml`, next to `with:`:
 
    ```yaml
        secrets:
-         deploy-key: ${{ secrets.BUMP_DEPLOY_KEY }}
+         BUMP_DEPLOY_KEY: ${{ secrets.BUMP_DEPLOY_KEY }}
    ```
 
 A push with the deploy key starts `on: push` workflows like one from a checkout: the release
@@ -784,10 +814,12 @@ jobs:
 | `commit-message` | `Update screenshots` | |
 | `postgres` | `""` | Postgres image, e.g. `postgres:16`, for a database next to the job; its URL is in `$POSTGRES_URL` |
 | `postgres-db` | `screenshots` | name of that database |
+| `environment` | `release` | environment the job runs in ([Secrets in the environment release](#secrets-in-the-environment-release)) |
 
 | Secret | |
 |---|---|
 | `deploy-key` | private key of a deploy key with write access, for a branch behind a ruleset; set up as for [Bump version](#bump-version) (the same key can serve both) |
+| `BUMP_DEPLOY_KEY` | the same, under the name it has as a secret of the environment `release` |
 
 The command starts whatever the pictures need (a dev server, a production build with demo data, a
 mock) and stops it again. Like *Bump version*, the branch must accept pushes from GitHub Actions,
