@@ -805,14 +805,17 @@ instead of a copy per project: `@firsttris/checks` in [`checks/`](checks), run w
 | `checks pages` | every page of the TanStack Router route tree is opened by the given spec files | yes |
 | `checks i18n` | Paraglide: every locale has the base locale's messages with the same placeholders, every message is used, no text a person reads in the code (JSX text, labels, German strings; `// i18n-ignore` for one that only looks like text) | yes |
 | `checks cycles` | no ring of imports between modules, the folders `modules` names (`server/*`, `src/features/*`); rings inside a module do not count | yes |
-| `checks let` | no `let` outside tests, found with oxc-parser: first extract a function that returns the value, else `const` with expressions, map/filter/reduce or Array.from; a file that cannot be parsed aborts | yes |
+| `checks let` | no `let` outside tests, found with oxc-parser: first extract a function that returns the value, else `const` with expressions, map/filter/reduce or Array.from; where a loop with a cursor reads clearer, `// let: <reason>` in the comments directly above it; a file that cannot be parsed aborts | yes |
 | `checks pr` | the branch against its base: a function new or grown past 80 lines, an allowlisted file grown by 20 lines or more, code without docs, a fix without a test | no, hints only |
 | `checks` | all of the above but `pr` that `checks.json` configures | |
 
 What was too long before the check stays allowed and listed in `.checks/` (`large-files.txt`,
 `pages.txt`, `texts.txt`, `cycles.txt`, `let.txt`): old files may grow but are split in a pull request of their own, a file's
 count of texts in the code may only go down. `let.txt` holds `<count> <file> <declaration>` (`2 src/a.ts let i`): a
-`let` may move within its file, the count may only go down. `--init` writes today's state into the list when a
+`let` may move within its file, the count may only go down. A `let` on purpose is marked in the code instead, not
+listed: `// let: <reason>` in the comments on the lines directly above it, no empty line in between. That is for a
+cursor that a loop moves (search the next working day, walk up a chain, a parser's position), where recursion, a
+`reduce` that mutates its accumulator or `Array.from({ length: n })` without an early end would read worse. `--init` writes today's state into the list when a
 project takes up a check, `--clean` drops what is fixed since; the check says when to run it.
 
 #### Usage

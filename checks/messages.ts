@@ -81,7 +81,7 @@ const en: Messages = {
   let: {
     note: "note: ",
     newLet: (declaration, count, allowed) =>
-      `\`${declaration}\`: no \`let\` (${count} in the file, ${allowed} allowed). Instead, first extract a function that returns the value, else \`const\` with expressions, map/filter/reduce or Array.from.`,
+      `\`${declaration}\`: no \`let\` (${count} in the file, ${allowed} allowed). Instead, first extract a function that returns the value, else \`const\` with expressions, map/filter/reduce or Array.from. Where a loop with a cursor reads clearer, \`// let: <reason>\` on the line above.`,
     removable: (declaration, count, allowed) =>
       `\`${declaration}\` ${count} time(s) instead of ${allowed}: \`checks let --clean\` lowers the allowlist.`,
     summary: (errors, allowlist) => `\nlet: ${errors} new \`let\` declaration(s), not in ${allowlist}`,
@@ -119,7 +119,7 @@ const de: Messages = {
   let: {
     note: "Hinweis: ",
     newLet: (declaration, count, allowed) =>
-      `\`${declaration}\`: kein \`let\` (${count}× in der Datei, erlaubt ${allowed}). Stattdessen zuerst eine Funktion extrahieren, die den Wert zurückgibt, sonst \`const\` mit Ausdrücken, map/filter/reduce oder Array.from.`,
+      `\`${declaration}\`: kein \`let\` (${count}× in der Datei, erlaubt ${allowed}). Stattdessen zuerst eine Funktion extrahieren, die den Wert zurückgibt, sonst \`const\` mit Ausdrücken, map/filter/reduce oder Array.from. Wo eine Schleife mit Cursor klarer ist, \`// let: <Grund>\` in die Zeile darüber.`,
     removable: (declaration, count, allowed, allowlist) =>
       `\`${declaration}\` noch ${count}× statt ${allowed}×: kann mit \`bun checks let --clean\` aus ${allowlist}.`,
     summary: (errors, allowlist) =>

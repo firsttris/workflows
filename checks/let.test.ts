@@ -62,6 +62,50 @@ describe("letDeclarations", () => {
     ]);
   });
 
+  it("skips a let marked `let: <reason>` in the comments directly above its line", () => {
+    const code = [
+      "// let: cursor of the search",
+      "let a = 1;",
+      "// let: cursor, over two lines",
+      "// of comment",
+      "let c = 0;",
+      "while (c < 3) {",
+      "  /* other note */",
+      "  // let: counter of the loop",
+      "  for (let i = 0; i < 3; i++) {}",
+      "}",
+      "/** let: in a doc comment */",
+      "export let b;",
+    ].join("\n");
+    expect(letDeclarations("a.ts", code)).toEqual([]);
+  });
+
+  it("counts a let whose marker has no reason, stands apart or belongs to other code", () => {
+    const code = [
+      "// let:",
+      "let a = 1;",
+      "// let: an empty line follows",
+      "",
+      "let b = 1;",
+      "// let: for the const below",
+      "const c = 1;",
+      "let d = 1;",
+      "const e = 1; // let: after code",
+      "let f = 1;",
+      "// see let: no marker",
+      "let g = 1;",
+      "let h = 1; // let: on the same line",
+    ].join("\n");
+    expect(letDeclarations("a.ts", code).map(({ declaration }) => declaration)).toEqual([
+      "let a",
+      "let b",
+      "let d",
+      "let f",
+      "let g",
+      "let h",
+    ]);
+  });
+
   it("aborts on a file it cannot parse instead of passing it as free of let", () => {
     // JSX in a .js file: oxc gives an empty program, and the file would pass unread
     expect(() => letDeclarations("a.js", "let x = <div />;")).toThrow(/^a\.js: cannot be parsed/);
@@ -90,7 +134,7 @@ describe("excessLets", () => {
     const reports = excessLets(found, { "a.ts": { "let i": 1 } });
     expect(reports.map((r) => r.file)).toEqual(["a.ts:1", "a.ts:5", "a.ts:9"]);
     expect(reports[2]?.message).toBe(
-      "`let sum`: no `let` (1 in the file, 0 allowed). Instead, first extract a function that returns the value, else `const` with expressions, map/filter/reduce or Array.from.",
+      "`let sum`: no `let` (1 in the file, 0 allowed). Instead, first extract a function that returns the value, else `const` with expressions, map/filter/reduce or Array.from. Where a loop with a cursor reads clearer, `// let: <reason>` on the line above.",
     );
   });
 
@@ -228,7 +272,7 @@ describe("runLet", () => {
       failed: true,
       out: ["note: src/gone.ts  `let g` 0 time(s) instead of 2: `checks let --clean` lowers the allowlist."],
       err: [
-        "src/new.ts:2  `let b`: no `let` (1 in the file, 0 allowed). Instead, first extract a function that returns the value, else `const` with expressions, map/filter/reduce or Array.from.",
+        "src/new.ts:2  `let b`: no `let` (1 in the file, 0 allowed). Instead, first extract a function that returns the value, else `const` with expressions, map/filter/reduce or Array.from. Where a loop with a cursor reads clearer, `// let: <reason>` on the line above.",
         "\nlet: 1 new `let` declaration(s), not in .checks/let.txt",
       ],
     });
@@ -240,7 +284,7 @@ describe("runLet", () => {
         "Hinweis: src/gone.ts  `let g` noch 0× statt 2×: kann mit `bun checks let --clean` aus .checks/let.txt.",
       ],
       err: [
-        "src/new.ts:2  `let b`: kein `let` (1× in der Datei, erlaubt 0). Stattdessen zuerst eine Funktion extrahieren, die den Wert zurückgibt, sonst `const` mit Ausdrücken, map/filter/reduce oder Array.from.",
+        "src/new.ts:2  `let b`: kein `let` (1× in der Datei, erlaubt 0). Stattdessen zuerst eine Funktion extrahieren, die den Wert zurückgibt, sonst `const` mit Ausdrücken, map/filter/reduce oder Array.from. Wo eine Schleife mit Cursor klarer ist, `// let: <Grund>` in die Zeile darüber.",
         "\nKein let: 1 neue `let`-Deklaration, nicht in .checks/let.txt",
       ],
     });
