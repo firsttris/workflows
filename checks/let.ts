@@ -44,8 +44,11 @@ const letNodes = (value: unknown): Declaration[] => {
 
 type Comment = { value: string; start: number; end: number };
 
-/** `let:` and a reason at the start of a comment */
-const MARKER = /^[\s*]*let:\s*\S/;
+/** `let:` and a reason at the start of a comment, once the stars that open the lines of a block comment are gone */
+const MARKER = /^\s*let:\s*\S/;
+
+/** The text of a comment without the stars at the start of its lines, so that ` *` on the next line is no reason */
+const commentText = (value: string) => value.replace(/^[ \t]*\*+/gm, "");
 
 /** Start of the line that holds `at` */
 const lineStart = (code: string, at: number) => code.lastIndexOf("\n", at - 1) + 1;
@@ -65,7 +68,9 @@ function commentsAbove(code: string, comments: readonly Comment[], edge: number)
 
 /** Marked on purpose: a comment directly above the line of the declaration starts with `let:` and a reason */
 const marked = (code: string, comments: readonly Comment[], declaration: Declaration) =>
-  commentsAbove(code, comments, lineStart(code, declaration.start)).some(({ value }) => MARKER.test(value));
+  commentsAbove(code, comments, lineStart(code, declaration.start)).some(({ value }) =>
+    MARKER.test(commentText(value)),
+  );
 
 /**
  * Every `let` declaration with its line, in the order of the code, without the ones marked `// let: <reason>`; the
