@@ -17,7 +17,8 @@ name: Bump version
 # deploy-key pushes with it. Such a push starts `on: push` workflows like a push from a checkout,
 # so the release workflow then starts on the tag by itself and is not started a second time.
 # The job runs in the environment `release` (input environment): there the key is the secret
-# BUMP_DEPLOY_KEY, which the environment only hands to the branches it allows.
+# BUMP_DEPLOY_KEY, which the environment only hands to the branches it allows. The caller still passes
+# it by name; a secret not passed is empty.
 #
 # Pre-releases: preminor on 1.2.3 gives 1.3.0-rc.1 (prepatch and premajor alike), prerelease then
 # 1.3.0-rc.2, and patch the release 1.3.0.
@@ -54,13 +55,12 @@ on:
     secrets:
       deploy-key:
         description: >-
-          Private SSH key of a deploy key with write access, for a branch whose ruleset lets deploy keys bypass it;
-          better the secret BUMP_DEPLOY_KEY of the environment
+          Private SSH key of a deploy key with write access, for a branch whose ruleset lets deploy keys bypass it
         required: false
       BUMP_DEPLOY_KEY:
         description: >-
-          The same key under the name it has as a secret of the environment; that one is read without being
-          passed, so a caller does not pass this
+          The same key under the name it has as a secret of the environment `release`; the caller still passes
+          it by name (BUMP_DEPLOY_KEY: secrets.BUMP_DEPLOY_KEY)
         required: false
     outputs:
       version:

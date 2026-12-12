@@ -21,7 +21,8 @@ name: Docker release
 # layers that changed.
 #
 # The jobs that log in to Docker Hub run in the environment `release` (input environment), so a
-# DOCKER_PAT stored there is only handed to the branches and tags the environment allows.
+# DOCKER_PAT stored there is only handed to the branches and tags the environment allows. The caller
+# still passes it by name (DOCKER_PAT: ${{ secrets.DOCKER_PAT }}); a secret not passed is empty.
 on:
   workflow_call:
     inputs:
@@ -88,8 +89,9 @@ on:
         default: ""
     secrets:
       DOCKER_PAT:
-        description: Docker Hub access token for dockerhub-user; better the secret DOCKER_PAT of the environment
-        required: false
+        description: >-
+          Docker Hub access token for dockerhub-user; best a secret of the environment, passed by name all the same
+        required: true
       BUILD_SECRETS:
         description: >-
           Build secrets, one id=value per line, for RUN --mount=type=secret,id=<id> in the Dockerfile. Unlike

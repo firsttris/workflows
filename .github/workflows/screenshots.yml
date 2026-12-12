@@ -11,7 +11,8 @@ name: Screenshots
 # A branch behind a ruleset (pull request, status checks) refuses the GITHUB_TOKEN; the secret
 # deploy-key pushes with a deploy key on the ruleset's bypass list instead (as in bump-version.yml).
 # That push starts the branch's on: push workflows. The Playwright image brings openssh-client.
-# As there, the key can be the secret BUMP_DEPLOY_KEY of the environment `release` (input environment).
+# As there, the key can be the secret BUMP_DEPLOY_KEY of the environment `release` (input environment),
+# passed by name.
 on:
   workflow_call:
     inputs:
@@ -57,13 +58,12 @@ on:
     secrets:
       deploy-key:
         description: >-
-          Private SSH key of a deploy key with write access, for a branch whose ruleset lets deploy keys bypass it;
-          better the secret BUMP_DEPLOY_KEY of the environment
+          Private SSH key of a deploy key with write access, for a branch whose ruleset lets deploy keys bypass it
         required: false
       BUMP_DEPLOY_KEY:
         description: >-
-          The same key under the name it has as a secret of the environment; that one is read without being
-          passed, so a caller does not pass this
+          The same key under the name it has as a secret of the environment `release`; the caller still passes
+          it by name (BUMP_DEPLOY_KEY: secrets.BUMP_DEPLOY_KEY)
         required: false
 
 permissions:
