@@ -19,6 +19,9 @@ name: Docker release
 # the same ref or the default branch are), so every release built from scratch. A registry cache is
 # the same for every ref and the CI's own image check can share it; the export only uploads the
 # layers that changed.
+#
+# The jobs that log in to Docker Hub run in the environment `release` (input environment), so a
+# DOCKER_PAT stored there is only handed to the branches and tags the environment allows.
 on:
   workflow_call:
     inputs:
@@ -75,14 +78,18 @@ on:
       dockerhub-user:
         type: string
         default: tristanteu
+      environment:
+        description: Environment whose secrets the job reads (see the README, "Secrets in the environment release")
+        type: string
+        default: release
       build-args:
         description: Build arguments, one KEY=value per line, e.g. APP_COMMIT=<commit>; empty passes none
         type: string
         default: ""
     secrets:
       DOCKER_PAT:
-        description: Docker Hub access token for dockerhub-user
-        required: true
+        description: Docker Hub access token for dockerhub-user; better the secret DOCKER_PAT of the environment
+        required: false
       BUILD_SECRETS:
         description: >-
           Build secrets, one id=value per line, for RUN --mount=type=secret,id=<id> in the Dockerfile. Unlike
@@ -184,6 +191,7 @@ jobs:
       fail-fast: true
       matrix: ${{ fromJSON(needs.prepare.outputs.matrix) }}
     runs-on: ${{ matrix.runner }}
+    environment: ${{ inputs.environment }}
     permissions:
       contents: read
       packages: write
@@ -257,6 +265,7 @@ jobs:
     name: Publish multi-arch image
     needs: [prepare, build]
     runs-on: ubuntu-latest
+    environment: ${{ inputs.environment }}
     permissions:
       contents: read
       packages: write
