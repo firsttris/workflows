@@ -106,6 +106,11 @@ describe("letDeclarations", () => {
     ]);
   });
 
+  it("does not take the star of the next line in a block comment as the reason", () => {
+    const code = ["/**", " * let:", " *", " */", "let a = 1;"].join("\n");
+    expect(letDeclarations("a.ts", code).map(({ declaration }) => declaration)).toEqual(["let a"]);
+  });
+
   it("aborts on a file it cannot parse instead of passing it as free of let", () => {
     // JSX in a .js file: oxc gives an empty program, and the file would pass unread
     expect(() => letDeclarations("a.js", "let x = <div />;")).toThrow(/^a\.js: cannot be parsed/);
