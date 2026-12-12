@@ -9,6 +9,8 @@ import { MESSAGES, type Messages } from "./messages.ts";
  * in strings and comments does not count; every form counts: `let x`, `for (let …)`, `let [a] =`, `let { a } =`.
  * Old ones are on the allowlist per file and declaration (`let` and its names) with their count, so moving one
  * within its file is no error; a file that cannot be parsed aborts the check instead of passing unread.
+ * A `let` on purpose, where a loop with a cursor reads clearer than recursion or a `reduce` that mutates, carries
+ * `// let: <reason>` in the comments on the lines directly above it and does not count.
  */
 
 export type Finding = { line: number; declaration: string };
@@ -40,12 +42,46 @@ const letNodes = (value: unknown): Declaration[] => {
   return [...(isLet(value) ? [value] : []), ...Object.values(value).flatMap(letNodes)];
 };
 
-/** Every `let` declaration with its line, in the order of the code; the file name only sets the language */
+type Comment = { value: string; start: number; end: number };
+
+/** `let:` and a reason at the start of a comment, once the stars that open the lines of a block comment are gone */
+const MARKER = /^\s*let:\s*\S/;
+
+/** The text of a comment without the stars at the start of its lines, so that ` *` on the next line is no reason */
+const commentText = (value: string) => value.replace(/^[ \t]*\*+/gm, "");
+
+/** Start of the line that holds `at` */
+const lineStart = (code: string, at: number) => code.lastIndexOf("\n", at - 1) + 1;
+
+/**
+ * The comments on their own lines directly above `edge` (no code, no empty line in between), nearest first; as deep
+ * as the comment block is long
+ */
+function commentsAbove(code: string, comments: readonly Comment[], edge: number): Comment[] {
+  const above = comments.findLast((comment) => comment.end <= edge);
+  if (!above) return [];
+  const gap = code.slice(above.end, edge);
+  const ownLine = code.slice(lineStart(code, above.start), above.start).trim() === "";
+  if (gap.trim() !== "" || gap.split("\n").length > 2 || !ownLine) return [];
+  return [above, ...commentsAbove(code, comments, above.start)];
+}
+
+/** Marked on purpose: a comment directly above the line of the declaration starts with `let:` and a reason */
+const marked = (code: string, comments: readonly Comment[], declaration: Declaration) =>
+  commentsAbove(code, comments, lineStart(code, declaration.start)).some(({ value }) =>
+    MARKER.test(commentText(value)),
+  );
+
+/**
+ * Every `let` declaration with its line, in the order of the code, without the ones marked `// let: <reason>`; the
+ * file name only sets the language
+ */
 export function letDeclarations(file: string, code: string, text = MESSAGES.en.let): Finding[] {
-  const { program, errors } = parseSync(file, code);
+  const { program, comments, errors } = parseSync(file, code);
   // On a parse error the tree is empty or partial, and the file would pass unread
   if (errors.length > 0) throw new Error(text.unreadable(file, errors[0]?.message ?? ""));
   return letNodes(program)
+    .filter((declaration) => !marked(code, comments, declaration))
     .sort((a, b) => a.start - b.start)
     .map((declaration) => ({
       line: code.slice(0, declaration.start).split("\n").length,
