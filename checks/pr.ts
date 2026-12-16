@@ -91,14 +91,11 @@ export function runPr(config: Config, base: string): void {
   const mergeBase = git("merge-base", baseSha(base), head).trim();
   const range = `${mergeBase}..${head}`;
   const subjects = git("log", "--format=%s", range).split("\n").filter(Boolean);
-  const files = git("diff", "--name-only", range).split("\n").filter(Boolean);
-  // A renamed file counts under its old name before, else it would be new
-  const renamedFrom: Record<string, string> = Object.fromEntries(
-    git("diff", "--name-status", "-M", range)
-      .split("\n")
-      .map((line) => line.split("\t"))
-      .filter(([status]) => status?.startsWith("R"))
-      .map(([, from, to]) => [to, from]),
+  const files = git("diff", "--name-only", "-z", range).split("\0").filter(Boolean);
+  // With -z each rename is three unquoted fields: status, old path, new path.
+  const renames = git("diff", "--name-status", "-z", "-M", "--diff-filter=R", range).split("\0");
+  const renamedFrom: Record<string, string | undefined> = Object.fromEntries(
+    renames.flatMap((file, index) => (index % 3 === 2 ? [[file, renames[index - 1]]] : [])),
   );
   const before = (file: string) => contentAt(mergeBase, renamedFrom[file] ?? file);
 
