@@ -5,8 +5,11 @@ name: Screenshots
 # lockfile, so the browser and its fonts are the same on every run and an unchanged page gives an
 # unchanged picture.
 #
-# The caller is started by hand (workflow_dispatch) after a change to the look. A commit pushed
-# with the GITHUB_TOKEN starts no other workflow, so the pictures don't run the checks again.
+# The caller is started by hand (workflow_dispatch) after a change to the look, or after each
+# release (workflow_run on its release workflow): then only-if-changed lets the run end after a few
+# seconds, without pictures, when nothing that shapes the look changed since the last pictures, and
+# a failed release starts nothing. A commit pushed with the GITHUB_TOKEN starts no other workflow,
+# so the pictures don't run the checks again.
 #
 # A branch behind a ruleset (pull request, status checks) refuses the GITHUB_TOKEN; the secret
 # deploy-key pushes with a deploy key on the ruleset's bypass list instead (as in bump-version.yml).
@@ -51,6 +54,12 @@ on:
         description: Name of that database
         type: string
         default: screenshots
+      only-if-changed:
+        description: >-
+          Paths or globs, one per line, e.g. src: when started by another workflow (not by hand), take
+          pictures only if one of them changed since the last commit to paths; empty: always
+        type: string
+        default: ""
       environment:
         description: Environment whose secrets the job reads (see the README, "Secrets in the environment release")
         type: string
@@ -70,7 +79,46 @@ permissions:
   contents: read
 
 jobs:
+  # Whether pictures are due: by hand always; after another workflow (a release) only if it
+  # succeeded and, with only-if-changed, something that shapes the look changed since the last pictures
+  due:
+    runs-on: ubuntu-latest
+    outputs:
+      run: ${{ steps.due.outputs.run }}
+    steps:
+      - uses: actions/checkout@v7
+        if: inputs.only-if-changed != '' && github.event_name != 'workflow_dispatch'
+        with:
+          # The history without file contents, to find the last commit with pictures
+          fetch-depth: 0
+          filter: blob:none
+      - id: due
+        env:
+          EVENT: ${{ github.event_name }}
+          CONCLUSION: ${{ github.event.workflow_run.conclusion }}
+          WATCH: ${{ inputs.only-if-changed }}
+          PATHS: ${{ inputs.paths }}
+        run: |
+          set -euo pipefail
+          due() { echo "run=$1" >> "$GITHUB_OUTPUT"; echo "$2" | tee -a "$GITHUB_STEP_SUMMARY"; }
+          if [[ "$EVENT" == workflow_dispatch ]]; then due true "Started by hand."; exit 0; fi
+          if [[ "$EVENT" == workflow_run && "$CONCLUSION" != success ]]; then
+            due false "The workflow before ended with $CONCLUSION: no pictures."; exit 0
+          fi
+          if [[ -z "$WATCH" ]]; then due true "No only-if-changed: pictures."; exit 0; fi
+          mapfile -t pictures < <(printf '%s\n' "$PATHS" | sed '/^[[:space:]]*$/d')
+          mapfile -t watch < <(printf '%s\n' "$WATCH" | sed '/^[[:space:]]*$/d')
+          last=$(git log -1 --format=%H -- "${pictures[@]}")
+          if [[ -z "$last" ]]; then due true "No pictures yet: pictures."; exit 0; fi
+          if git diff --quiet "$last" HEAD -- "${watch[@]}"; then
+            due false "Nothing under only-if-changed changed since ${last:0:7}: no pictures."
+          else
+            due true "Changed since ${last:0:7}: pictures."
+          fi
+
   image:
+    needs: due
+    if: needs.due.outputs.run == 'true'
     runs-on: ubuntu-latest
     outputs:
       image: ${{ steps.version.outputs.image }}
