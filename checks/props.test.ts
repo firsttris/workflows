@@ -9,6 +9,12 @@ const { props: config } = resolveConfig({ props: { include: ["src/**/*.tsx"], ig
 if (!config) throw new Error("Missing props configuration");
 
 describe("component props", () => {
+  it("only inherits fileSize paths and file source when props are enabled", () => {
+    const fileSize = { include: ["app/**/*.tsx"], exclude: ["app/vendor/**"], files: "disk" as const };
+    expect(resolveConfig({ fileSize }).props).toBeUndefined();
+    expect(resolveConfig({ fileSize, props: {} }).props).toMatchObject({ ...fileSize, max: 12 });
+  });
+
   it("counts outer keys, including optional props, callbacks and quoted attributes, once", () => {
     const source = `
       interface Base { a: string; optional?: { x: string; y: string }; onClick(): void }
