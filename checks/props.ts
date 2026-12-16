@@ -99,11 +99,16 @@ export function componentProps(file: string, source: string, read: Read = () => 
 const selected = (file: string, config: PropsConfig) =>
   /\.[jt]sx$/.test(file) && selects(file, config.include, config.exclude);
 
-export function propHints(changes: Change[], config: PropsConfig, base?: Read, head?: Read): Hint[] {
+export function propHints(
+  changes: (Change & { beforeFile?: string })[],
+  config: PropsConfig,
+  base?: Read,
+  head?: Read,
+): Hint[] {
   return changes
     .filter(({ file }) => selected(file, config))
-    .flatMap(({ file, before, after }) => {
-      const old = before === null ? new Map<string, number>() : componentProps(file, before, base);
+    .flatMap(({ file, beforeFile = file, before, after }) => {
+      const old = before === null ? new Map<string, number>() : componentProps(beforeFile, before, base);
       return [...componentProps(file, after, head)].flatMap(([name, count]) => {
         const was = old.get(name);
         if (config.ignore.includes(name) || count <= config.max || count <= (was ?? 0)) return [];

@@ -874,7 +874,7 @@ instead of a copy per project: `@firsttris/checks` in [`checks/`](checks), run w
 | `checks let` | no `let` outside tests, found with oxc-parser: first extract a function that returns the value, else `const` with expressions, map/filter/reduce or Array.from; where a loop with a cursor reads clearer, `// let: <reason>` in the comments directly above it; a file that cannot be parsed aborts | yes |
 | `checks props` | inventory of components over the configured prop limit | no |
 | `checks pr` | the branch against its base: a function new or grown past 80 lines, a component new or grown past the prop limit, an allowlisted file grown by 20 lines or more, code without docs, a fix without a test | no, hints only |
-| `checks` | all of the above but `pr` that `checks.json` configures | |
+| `checks` | all configured checks except `props` and `pr` | |
 
 What was too long before the check stays allowed and listed in `.checks/` (`large-files.txt`,
 `pages.txt`, `texts.txt`, `cycles.txt`, `let.txt`): old files may grow but are split in a pull request of their own, a file's

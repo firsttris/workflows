@@ -9,7 +9,7 @@ import { runPr } from "./pr.ts";
 import { runProps } from "./props.ts";
 
 /*
- * checks [all]                    every check configured in checks.json (for `bun run lint`)
+ * checks [all]                    configured checks except props and pr (for `bun run lint`)
  * checks file-size [--init|--clean]
  * checks pages [--init]
  * checks i18n [--init|--clean]

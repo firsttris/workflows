@@ -133,7 +133,7 @@ export function runPr(config: Config, base: string): void {
     const current = (file: string) => contentAt(head, file);
     const changes = propFiles(head, files, config.props).flatMap((file) => {
       const after = current(file);
-      return after === null ? [] : [{ file, before: before(file), after }];
+      return after === null ? [] : [{ file, beforeFile: renamedFrom[file], before: before(file), after }];
     });
     hints.push(
       ...propHints(changes, config.props, (file) => contentAt(mergeBase, file), current).map(
