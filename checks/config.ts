@@ -28,6 +28,7 @@ export type FileSizeConfig = {
   requireList: boolean;
 };
 export type FunctionsConfig = { max: number; include: string[]; exclude: string[] };
+export type PropsConfig = Omit<FileSizeConfig, "requireList"> & { ignore: string[] };
 export type PagesConfig = {
   routeTree: string;
   specs: string[];
@@ -65,6 +66,7 @@ export type Config = {
   language: Language;
   fileSize?: FileSizeConfig;
   functions?: FunctionsConfig;
+  props?: PropsConfig;
   pages?: PagesConfig;
   i18n?: I18nConfig;
   cycles?: CyclesConfig;
@@ -89,6 +91,7 @@ type Raw = {
   language?: string;
   fileSize?: Partial<FileSizeConfig>;
   functions?: Partial<FunctionsConfig>;
+  props?: Partial<PropsConfig>;
   pages?: Partial<PagesConfig>;
   i18n?: Partial<I18nConfig>;
   cycles?: Partial<CyclesConfig>;
@@ -117,6 +120,15 @@ export function resolveConfig(raw: Raw): Config {
           ...raw.functions,
         }
       : undefined;
+  const props = raw.props && {
+    max: 12,
+    include: fileSize?.include ?? ["**/*.{tsx,jsx}"],
+    exclude: fileSize?.exclude ?? DEFAULT_EXCLUDE,
+    files: fileSize?.files ?? "git",
+    allowlist: ".checks/props.txt",
+    ignore: [],
+    ...raw.props,
+  };
   const pages = raw.pages?.routeTree
     ? {
         specs: [],
@@ -163,7 +175,17 @@ export function resolveConfig(raw: Raw): Config {
   };
   const language = raw.language ?? "en";
   if (!(language in MESSAGES)) throw new Error(`checks.json: unknown language "${language}"`);
-  return { language: language as Language, fileSize, functions, pages, i18n, cycles, let: letConfig, pr };
+  return {
+    language: language as Language,
+    fileSize,
+    functions,
+    props,
+    pages,
+    i18n,
+    cycles,
+    let: letConfig,
+    pr,
+  };
 }
 
 export function loadConfig(root = "."): Config {

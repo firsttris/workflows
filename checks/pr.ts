@@ -1,8 +1,10 @@
 import { execFileSync } from "node:child_process";
 import { existsSync, readFileSync } from "node:fs";
+import { basename } from "node:path";
 import { type Config, isScript, matchesAny, readList, selects } from "./config.ts";
 import { countLines } from "./file-size.ts";
 import { functionLengthHints, type Hint } from "./function-length.ts";
+import { propHints } from "./props.ts";
 
 /*
  * Hints on a branch against its base, for rules a script cannot decide for sure: a function new or grown past the
@@ -66,6 +68,23 @@ function baseSha(base: string): string {
   return git("rev-parse", base).trim();
 }
 
+// A change to a separate props type can grow a component without touching the JSX file itself.
+// Only consider direct named imports with an explicit extension, as in componentProps.
+function propFiles(head: string, files: string[], config: NonNullable<Config["props"]>) {
+  const sources = [...new Set(files.filter(isScript).map((file) => basename(file)))];
+  if (sources.length === 0) return [];
+  const matches = Bun.spawnSync(["git", "grep", "-l", "-z", "-F", "-f", "-", head, "--", "*.tsx", "*.jsx"], {
+    stdin: Buffer.from(sources.join("\n")),
+  });
+  const importers = matches.stdout
+    .toString()
+    .split("\0")
+    .map((line) => line.slice(head.length + 1));
+  return [...new Set([...files, ...importers])].filter(
+    (file) => /\.[jt]sx$/.test(file) && selects(file, config.include, config.exclude),
+  );
+}
+
 /** Prints the hints; never fails */
 export function runPr(config: Config, base: string): void {
   const head = git("rev-parse", "HEAD").trim();
@@ -107,6 +126,19 @@ export function runPr(config: Config, base: string): void {
       });
     hints.push(
       ...functionLengthHints(changes, functions.max).map(({ file, message }: Hint) => `${file}: ${message}`),
+    );
+  }
+
+  if (config.props) {
+    const current = (file: string) => contentAt(head, file);
+    const changes = propFiles(head, files, config.props).flatMap((file) => {
+      const after = current(file);
+      return after === null ? [] : [{ file, before: before(file), after }];
+    });
+    hints.push(
+      ...propHints(changes, config.props, (file) => contentAt(mergeBase, file), current).map(
+        ({ file, message }) => `${file}: ${message}`,
+      ),
     );
   }
 

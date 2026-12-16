@@ -872,7 +872,8 @@ instead of a copy per project: `@firsttris/checks` in [`checks/`](checks), run w
 | `checks i18n` | Paraglide: every locale has the base locale's messages with the same placeholders, every message is used, no text a person reads in the code (JSX text, labels, German strings; `// i18n-ignore` for one that only looks like text) | yes |
 | `checks cycles` | no ring of imports between modules, the folders `modules` names (`server/*`, `src/features/*`); rings inside a module do not count | yes |
 | `checks let` | no `let` outside tests, found with oxc-parser: first extract a function that returns the value, else `const` with expressions, map/filter/reduce or Array.from; where a loop with a cursor reads clearer, `// let: <reason>` in the comments directly above it; a file that cannot be parsed aborts | yes |
-| `checks pr` | the branch against its base: a function new or grown past 80 lines, an allowlisted file grown by 20 lines or more, code without docs, a fix without a test | no, hints only |
+| `checks props` | inventory of components over the configured prop limit | no |
+| `checks pr` | the branch against its base: a function new or grown past 80 lines, a component new or grown past the prop limit, an allowlisted file grown by 20 lines or more, code without docs, a fix without a test | no, hints only |
 | `checks` | all of the above but `pr` that `checks.json` configures | |
 
 What was too long before the check stays allowed and listed in `.checks/` (`large-files.txt`,
@@ -908,6 +909,14 @@ bun add -d github:firsttris/workflows#v1
   and `--clean`).
   The functions are counted in the JavaScript and TypeScript files of the same globs (`functions`
   with `max`, `include` and `exclude` for other ones).
+- `props` opts into PR hints for function components over `max` (12). It inherits `include`, `exclude`
+  and `files` from `fileSize`. List form controls by component name in `ignore`.
+  In JSX and TSX files the check counts top-level destructured keys and named members of object
+  types, including local aliases, interfaces, intersections and relative named imports with an
+  explicit extension. It does not evaluate arbitrary TypeScript types.
+  `checks props --init` records existing cases in `allowlist` (default `.checks/props.txt`).
+  `checks props --clean` removes resolved cases and lowers counts. PR hints compare against the
+  merge base, so a listed component still produces a hint when it grows.
 - `pages`: `ignore` (regular expressions, default `^/api/`), `exceptions`, `requireList` (as for
   `fileSize`). A page left out on purpose
   goes into `.checks/pages.txt` as `<spec> <page> <reason>`.
