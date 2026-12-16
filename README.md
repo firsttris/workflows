@@ -911,12 +911,14 @@ bun add -d github:firsttris/workflows#v1
   with `max`, `include` and `exclude` for other ones).
 - `props` opts into PR hints for function components over `max` (12). It inherits `include`, `exclude`
   and `files` from `fileSize`. List form controls by component name in `ignore`.
-  In JSX and TSX files the check counts top-level destructured keys and named members of object
+  In JSX and TSX files the check looks for capitalized functions with a single parameter.
+  It counts top-level destructured keys and named members of object
   types, including local aliases, interfaces, intersections and relative named imports with an
   explicit extension. It does not evaluate arbitrary TypeScript types.
   `checks props --init` records existing cases in `allowlist` (default `.checks/props.txt`).
-  `checks props --clean` removes resolved cases and lowers counts. PR hints compare against the
-  merge base, so a listed component still produces a hint when it grows.
+  `checks props --clean` removes resolved cases and lowers counts.
+  `checks pr` compares changed JSX/TSX files and direct importers of changed types against the
+  merge base. The inventory never suppresses a hint.
 - `pages`: `ignore` (regular expressions, default `^/api/`), `exceptions`, `requireList` (as for
   `fileSize`). A page left out on purpose
   goes into `.checks/pages.txt` as `<spec> <page> <reason>`.
