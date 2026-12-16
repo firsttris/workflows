@@ -29,11 +29,13 @@ export function Moved(props:Props){
     write("unchanged.ts", "export type Props = { x:string; y:number }");
     write("Moved.tsx", moved("."));
     write("Old.tsx", "function Old({a,b}) { return <div/> }");
+    write("Smaller.tsx", "function Smaller({a,b,c}) { return <div/> }");
     const cli = join(import.meta.dir, "cli.ts");
     run(process.execPath, cli, "props", "--init");
     const list = () => readFileSync(join(cwd, ".checks/props.txt"), "utf8");
     expect(list()).toContain("Edit.tsx Edit 2");
     expect(list()).toContain("Old.tsx Old 2");
+    expect(list()).toContain("Smaller.tsx Smaller 3");
     commit();
     write("types.ts", "export type Props = { x:string; y:number; z?:string }");
     mkdirSync(join(cwd, "nested"));
@@ -47,7 +49,9 @@ export function Moved(props:Props){
     expect(result).not.toContain("Old");
     expect(result).not.toContain("Moved");
     write("Old.tsx", "function Old({a}) {return <div/>}");
+    write("Smaller.tsx", "function Smaller({a,b}) { return <div/> }");
     run(process.execPath, cli, "props", "--clean");
+    expect(list()).toContain("Smaller.tsx Smaller 2");
     expect(list()).not.toContain("Old.tsx");
     expect(list()).not.toContain("New.tsx");
     expect(list()).toContain("Edit.tsx Edit 2");
