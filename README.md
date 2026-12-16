@@ -570,6 +570,7 @@ jobs:
 | `extra-files` | `""` | further files with the same version, one per line, e.g. `src-tauri/tauri.conf.json` |
 | `tag-prefix` | `v` | |
 | `release-workflow` | `release.yml` | started on the new tag; `""` starts nothing |
+| `only-if-changed` | `""` | paths or globs, one per line: when another workflow starts the run (not by hand), take pictures only if one of them changed since the last commit to `paths`; empty: always |
 | `environment` | `release` | environment the job runs in ([Secrets in the environment release](#secrets-in-the-environment-release)) |
 
 | Secret | |
@@ -780,8 +781,8 @@ it runs on. It runs in the official Playwright image of the `@playwright/test` v
 lockfile, so browser and fonts are the same on every run: an unchanged page gives an unchanged
 picture, and only real changes end up in the commit. It is the two actions above with
 installing and running in between; a project that needs more than Bun or a Postgres database
-writes that job itself with the actions. Start it by hand after a change to the look;
-the commit, pushed with the `GITHUB_TOKEN`, runs no checks.
+writes that job itself with the actions. Start it by hand after a change to the look, or let it
+run after each release (below); the commit, pushed with the `GITHUB_TOKEN`, runs no checks.
 
 `.github/workflows/screenshots.yml` in a project:
 
@@ -814,6 +815,7 @@ jobs:
 | `commit-message` | `Update screenshots` | |
 | `postgres` | `""` | Postgres image, e.g. `postgres:16`, for a database next to the job; its URL is in `$POSTGRES_URL` |
 | `postgres-db` | `screenshots` | name of that database |
+| `only-if-changed` | `""` | paths or globs, one per line: when another workflow starts the run (not by hand), take pictures only if one of them changed since the last commit to `paths`; empty: always |
 | `environment` | `release` | environment the job runs in ([Secrets in the environment release](#secrets-in-the-environment-release)) |
 
 | Secret | |
@@ -824,6 +826,38 @@ jobs:
 The command starts whatever the pictures need (a dev server, a production build with demo data, a
 mock) and stops it again. Like *Bump version*, the branch must accept pushes from GitHub Actions,
 or the push needs the deploy key; that commit then runs the branch's CI.
+
+#### After each release
+
+So nobody has to remember the button, the pictures can follow each release: `workflow_run` on the
+project's release workflow, by its `name:`. The run is on the default branch. A failed release
+starts no pictures, and with `only-if-changed` a release that changed nothing of the look (a server
+fix) ends after a few seconds, without pictures and without a commit: a project whose pictures show
+times relative to the run would otherwise commit every picture anew on each release, megabytes
+that stay in the history. The button stays and always takes the pictures. With the deploy key the
+commit starts the `on: push` workflows, e.g. the one that publishes the docs with the new pictures.
+
+```yaml
+on:
+  workflow_dispatch:
+  workflow_run:
+    workflows: [Release]
+    types: [completed]
+
+jobs:
+  screenshots:
+    uses: firsttris/workflows/.github/workflows/screenshots.yml@v1
+    with:
+      command: npm run screenshots
+      paths: docs/screenshots
+      only-if-changed: |
+        src
+        public
+    secrets:
+      BUMP_DEPLOY_KEY: ${{ secrets.BUMP_DEPLOY_KEY }}
+    permissions:
+      contents: write
+```
 
 ### Checks
 
