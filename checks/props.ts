@@ -38,7 +38,7 @@ function inspect(file: string, source: string, read: Read) {
     return [];
   }
   function add(name: string | undefined, params: ParamPattern[]) {
-    if (name && /^[A-Z]/.test(name) && params.length === 1 && params[0]) components.set(name, params[0]);
+    if (name && /^\p{Lu}/u.test(name) && params.length === 1 && params[0]) components.set(name, params[0]);
   }
   new Visitor({
     ImportDeclaration(node) {
