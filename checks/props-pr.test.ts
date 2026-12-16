@@ -39,13 +39,15 @@ export function Moved(props:Props){
     commit();
     write("types.ts", "export type Props = { x:string; y:number; z?:string }");
     mkdirSync(join(cwd, "nested"));
-    git("mv", "Moved.tsx", "nested/Moved.tsx");
-    write("nested/Moved.tsx", moved(".."));
+    git("mv", "Moved.tsx", "nested/Verschoben-ä.tsx");
+    write("nested/Verschoben-ä.tsx", moved(".."));
+    write("Übersicht.tsx", "export function Summary({a,b}) { return <div/> }");
     write("New.tsx", "const Added = ({a,b}) => <div/>");
     commit();
     const result = run(process.execPath, cli, "pr", "--base", "HEAD~1");
     expect(result).toContain('component "Edit" grows from 2 to 3');
     expect(result).toContain('component "Added" is new with 2');
+    expect(result).toContain('Übersicht.tsx: component "Summary" is new with 2');
     expect(result).not.toContain("Old");
     expect(result).not.toContain("Moved");
     write("Old.tsx", "function Old({a}) {return <div/>}");
