@@ -15,6 +15,11 @@ describe("component props", () => {
     expect(resolveConfig({ fileSize, props: {} }).props).toMatchObject({ ...fileSize, max: 12 });
   });
 
+  it("recognises JSX names starting with an uppercase letter outside ASCII", () => {
+    const source = "export const Übersicht = ({a, b}) => <section/>;";
+    expect(componentProps(file, source).get("Übersicht")).toBe(2);
+  });
+
   it("counts outer keys, including optional props, callbacks and quoted attributes, once", () => {
     const source = `
       interface Base { a: string; optional?: { x: string; y: string }; onClick(): void }
