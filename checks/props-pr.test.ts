@@ -1,6 +1,6 @@
 import { expect, it } from "bun:test";
 import { execFileSync } from "node:child_process";
-import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
@@ -22,6 +22,12 @@ it("checks pr finds a new component and growth in a separate type without flaggi
       "Edit.tsx",
       'import type { Props } from "./types.ts"; export function Edit(p:Props){return <div/>}',
     );
+    const moved = (path: string) => `import type { Props } from "${path}/unchanged.ts";
+export function Moved(props:Props){
+  return <section><h2>Title</h2><p>{props.x}</p><p>{props.y}</p></section>
+}`;
+    write("unchanged.ts", "export type Props = { x:string; y:number }");
+    write("Moved.tsx", moved("."));
     write("Old.tsx", "function Old({a,b}) { return <div/> }");
     const cli = join(import.meta.dir, "cli.ts");
     run(process.execPath, cli, "props", "--init");
@@ -30,12 +36,16 @@ it("checks pr finds a new component and growth in a separate type without flaggi
     expect(list()).toContain("Old.tsx Old 2");
     commit();
     write("types.ts", "export type Props = { x:string; y:number; z?:string }");
+    mkdirSync(join(cwd, "nested"));
+    git("mv", "Moved.tsx", "nested/Moved.tsx");
+    write("nested/Moved.tsx", moved(".."));
     write("New.tsx", "const Added = ({a,b}) => <div/>");
     commit();
     const result = run(process.execPath, cli, "pr", "--base", "HEAD~1");
     expect(result).toContain('component "Edit" grows from 2 to 3');
     expect(result).toContain('component "Added" is new with 2');
     expect(result).not.toContain("Old");
+    expect(result).not.toContain("Moved");
     write("Old.tsx", "function Old({a}) {return <div/>}");
     run(process.execPath, cli, "props", "--clean");
     expect(list()).not.toContain("Old.tsx");
