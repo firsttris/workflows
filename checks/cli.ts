@@ -6,20 +6,23 @@ import { runFileSize } from "./file-size.ts";
 import { runI18n } from "./i18n.ts";
 import { runPages } from "./pages.ts";
 import { runPr } from "./pr.ts";
+import { runProps } from "./props.ts";
 
 /*
- * checks [all]                    every check configured in checks.json (for `bun run lint`)
+ * checks [all]                    configured checks except props and pr (for `bun run lint`)
  * checks file-size [--init|--clean]
  * checks pages [--init]
  * checks i18n [--init|--clean]
  * checks cycles|let [--init|--clean]
+ * checks props [--init|--clean]  inventory of components over the props limit
  * checks pr [--base origin/main]  hints on the branch, never fails
  *
  * --init writes what fails today into the allowlist (only when a project takes up the check),
  * --clean drops what is fixed since.
  */
 
-const USAGE = "usage: checks [all|file-size|pages|i18n|cycles|let|pr] [--init] [--clean] [--base <ref>]";
+const USAGE =
+  "usage: checks [all|file-size|pages|i18n|cycles|let|props|pr] [--init] [--clean] [--base <ref>]";
 
 const { values, positionals } = parseArgs({
   allowPositionals: true,
@@ -76,6 +79,10 @@ switch (command) {
   case "let":
     if (!config.let) missing("let");
     else failed = runLet(config.let, mode, messages);
+    break;
+  case "props":
+    if (!config.props) missing("props");
+    else runProps(config.props, mode);
     break;
   case "pr":
     runPr(config, values.base);
